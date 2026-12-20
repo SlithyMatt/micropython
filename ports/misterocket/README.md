@@ -38,13 +38,23 @@ If a data disk is mounted, with "Mount Data" in the core's menu, its FAT filesys
 MicroPython starts. `boot.py` and then `main.py` run from it if they are there, and `import` looks in
 `/` and `/lib`. To use a disk that was mounted later, press Ctrl-D to restart MicroPython.
 
-The core can't make the file, so make an empty one on a computer, of at least 64 KB, and put it in
-`games/MiSTeRocket`:
+The easiest way to get a disk is to download `python.DAT` from the
+[releases](https://github.com/SlithyMatt/micropython/releases). It's an empty 16 MB disk, already
+formatted. Put it in `games/MiSTeRocket`. If you already have a `python.DAT` there, don't replace it,
+or you'll lose the files on it.
 
-    $ truncate -s 16M python.DAT
+If you want a different size, you can make a disk and format it yourself. The core can't make the
+file, so make an empty one on a computer, of at least 64 KB, and put it in `games/MiSTeRocket`. For
+example, for 64 MB on macOS or Linux:
 
-Then, the first time, format it. This erases everything in the file, so check that it isn't another
-program's data:
+    $ truncate -s 64M mydisk.DAT
+
+or on Windows, with the size in bytes:
+
+    > fsutil file createnew mydisk.DAT 67108864
+
+Mount it, and format it in MicroPython. This erases everything in the file, so check that it isn't
+another program's data:
 
     >>> import misterocket
     >>> misterocket.format_disk()
