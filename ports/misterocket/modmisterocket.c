@@ -98,6 +98,8 @@ static int8_t arg_pan(size_t n_args, const mp_obj_t *args, size_t i) {
 static uint32_t bitmap_addr;
 static uint8_t bitmap_depth; // 0-3 for 1, 2, 4 and 8 bits per pixel
 
+static void fill_vram(uint32_t addr, uint32_t len, uint8_t value);
+
 static void set_video_bit(uint8_t bit, bool on) {
     if (on) {
         MR_IO8(VID_CTRL) |= bit;
@@ -130,9 +132,25 @@ static mp_obj_t misterocket_show(size_t n_args, const mp_obj_t *args) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(misterocket_show_obj, 1, 2, misterocket_show);
 
+static bool is_hires(void) {
+    return MR_IO8(VID_CTRL) & VID_HIRES;
+}
+
 // hires(on)
-static mp_obj_t misterocket_hires(mp_obj_t on) {
-    vid_hires(mp_obj_is_true(on));
+static mp_obj_t misterocket_hires(mp_obj_t on_in) {
+    bool on = mp_obj_is_true(on_in);
+    if (on != is_hires()) {
+        // The bitmap has the same size in both modes, with 2 bits per pixel at 640x480.
+        fill_vram(0, 320UL * 240, 0);
+        // The mode changes at the start of the next frame, so change the layers just before.
+        uint8_t frame = *(volatile uint8_t *)&frames;
+        while (*(volatile uint8_t *)&frames == frame) {
+        }
+        uint8_t shown = MR_IO8(VID_CTRL) & ~VID_HIRES;
+        set_bitmap(0, 0, on ? 1 : 3, 0);
+        misterocket_term_restore(on);
+        MR_IO8(VID_CTRL) = shown | (on ? VID_HIRES : 0);
+    }
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(misterocket_hires_obj, misterocket_hires);
@@ -195,8 +213,8 @@ static MP_DEFINE_CONST_FUN_OBJ_3(misterocket_scroll_obj, misterocket_scroll);
 
 // text(col, row, str, color=15)
 static mp_obj_t misterocket_text(size_t n_args, const mp_obj_t *args) {
-    uint8_t col = arg_uint(n_args, args, 0, 0, TEXT_COLS - 1);
-    uint8_t row = arg_uint(n_args, args, 1, 0, TEXT_ROWS - 1);
+    uint8_t col = arg_uint(n_args, args, 0, 0, misterocket_term_cols - 1);
+    uint8_t row = arg_uint(n_args, args, 1, 0, misterocket_term_rows - 1);
     size_t len;
     const char *str = mp_obj_str_get_data(args[2], &len);
     misterocket_term_text(col, row, str, len, arg_uint(n_args, args, 3, 15, 15));
@@ -226,10 +244,6 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(misterocket_wait_frame_obj, 0, 1, mis
 
 /******************************************************************************/
 // Drawing on the bitmap
-
-static bool is_hires(void) {
-    return MR_IO8(VID_CTRL) & VID_HIRES;
-}
 
 // Change the bits of mask in a byte of VRAM.
 static void change_byte(uint32_t addr, uint8_t mask, uint8_t value) {
@@ -719,7 +733,7 @@ void misterocket_reset(void) {
         pal_set(i, rgb);
     } while (++i);
     set_bitmap(0, 0, 3, 0);
-    misterocket_term_restore();
+    misterocket_term_restore(false);
 }
 
 static mp_obj_t misterocket_reset_fun(void) {

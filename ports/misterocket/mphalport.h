@@ -26,8 +26,11 @@ MP_DECLARE_CONST_FUN_OBJ_0(misterocket_format_disk_obj);
 // Write text without moving the cursor or going past the end of the row.
 void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len, uint8_t color);
 void misterocket_term_clear(void);
-// Show the text layer again, if a program used it or its colors for something else.
-void misterocket_term_restore(void);
+// Show the text layer again, if a program used it or its colors for something else.  Changing
+// between 320x240 and 640x480 also clears it.
+void misterocket_term_restore(bool hires);
+extern uint8_t misterocket_term_cols;
+extern uint8_t misterocket_term_rows;
 
 // The buttons pressed since they were last read, with the same bytes as the SDK's joy_pressed.
 extern uint8_t misterocket_joy_pressed[12];

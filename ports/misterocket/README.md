@@ -31,6 +31,19 @@ the controller's buttons.
 
 `make test` runs MicroPython's test suite in the emulator. `MREMU` is the path of the emulator.
 
+80 columns
+----------
+
+The text starts with 40 columns and 30 rows. For 80 columns and 60 rows, at 640x480, which is VGA's
+resolution and timing:
+
+    >>> import misterocket
+    >>> misterocket.hires(True)
+
+`misterocket.hires(False)` goes back. Both clear the screen. To always start with 80 columns, put those
+two lines in `boot.py` on the data disk. Programs that call `misterocket.reset()`, like the example game,
+go back to 40; press Ctrl-D to run `boot.py` again.
+
 Files
 -----
 
@@ -155,8 +168,8 @@ sprites.
 - `pixel(x, y, color)`: draws a pixel. `pixel(x, y)` returns its color, or `None` off the screen.
 - `line(x1, y1, x2, y2, color)`
 - `rect(x, y, width, height, color, fill=False)`
-- `text(column, row, string, color=15)`: writes on the text layer, which has 40 columns and 30 rows,
-  without moving the cursor. The color is entry `color * 16 + 1` of the palette.
+- `text(column, row, string, color=15)`: writes on the text layer, which has 40 columns and 30 rows, or
+  80 and 60 with `hires(True)`, without moving the cursor. The color is entry `color * 16 + 1` of the palette.
 - `cls()`: clears the text.
 - `palette(first, colors)`: changes colors from number `first`, with three bytes for each: red, green and
   blue. At the start, a color's number is red (0-7) * 32 + green (0-7) * 4 + blue (0-3).
@@ -168,11 +181,12 @@ sprites.
   `palette * 16`. It isn't cleared.
 - `tilemap(layer, map, tiles, bpp=4, width=64, height=32, size=8)`: makes a layer a map of 8x8 or 16x16
   tiles, with the addresses of the map and of the tiles. The width and height are 32, 64 or 128 tiles.
-- `hires(on)`: 640x480 pixels. Use a bitmap with 1 or 2 bits per pixel. The text is still 40 columns, and
-  some of it shows twice.
+- `hires(on)`: changes to 640x480 pixels, or back to 320x240, and clears the screen. At 640x480, layer 0
+  is a bitmap with 2 bits per pixel, so it has colors 1 to 3 of the palette, which are blues until you
+  change them.
 
 **Video memory** is 256 KB, for the bitmap, tiles, maps and sprites. The bitmap uses 0 to 0x12BFF at the
-start, and the text uses 0x1EC00 to 0x1FFFF. The rest is free.
+start, and the text uses 0x1EC00 to 0x1FFFF, or 0x1AC00 to 0x1FFFF at 640x480. The rest is free.
 
 - `vram_write(address, buf)`
 - `vram_readinto(address, buf)`

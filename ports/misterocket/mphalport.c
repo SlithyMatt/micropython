@@ -43,13 +43,20 @@
 /******************************************************************************/
 // Screen
 
-#define MAP_ROW_BYTES (TEXT_MAP_W * 2)
+// At 640x480 the screen has 80 columns and 60 rows, with a map of 128x64 tiles that ends
+// where the font starts, like the smaller map.
+#define HIRES_MAP_W (128)
+#define HIRES_MAP_H (64)
+#define HIRES_MAP (TEXT_FONT - (uint32_t)HIRES_MAP_W * HIRES_MAP_H * 2)
 #define CURSOR_TILE ('_' - ' ')
 #define CURSOR_ATTR (15 << 4) // white, the color of the text
 
 // The far address of VRAM: page PAGE_VRAM of 8 KB pages.
 #define VRAM_FAR ((uint32_t)PAGE_VRAM << 13)
 
+uint8_t misterocket_term_cols = TEXT_COLS;
+uint8_t misterocket_term_rows = TEXT_ROWS;
+static bool term_hires;
 static uint8_t term_col;
 static uint8_t term_row;
 static uint8_t term_top; // the map row at the top of the screen
@@ -57,20 +64,31 @@ static enum { ESC_NONE, ESC_START, ESC_BRACKET } term_esc;
 static uint8_t term_esc_arg;
 
 static uint8_t map_row(uint8_t row) {
-    return (term_top + row) & (TEXT_MAP_H - 1);
+    return (term_top + row) & ((term_hires ? HIRES_MAP_H : TEXT_MAP_H) - 1);
 }
 
 static uint32_t map_addr(uint8_t row, uint8_t col) {
-    return TEXT_MAP + (uint16_t)map_row(row) * MAP_ROW_BYTES + col * 2;
+    // Shift by whole bytes, as the CPU shifts by one bit at a time.
+    uint16_t offset = (uint16_t)map_row(row) << 8;
+    if (term_hires) {
+        return HIRES_MAP + (uint16_t)(offset + col * 2);
+    }
+    return TEXT_MAP + (uint16_t)((offset >> 1) + col * 2);
+}
+
+static void term_draw(uint8_t row, uint8_t col, uint8_t c, uint8_t color) {
+    uint8_t tile = (' ' <= c && c < 0x7f ? c : '?') - ' ';
+    // One write, as each one maps a page.
+    *(volatile __far uint16_t *)(VRAM_FAR + map_addr(row, col)) = (uint16_t)(uint8_t)(color << 4) << 8 | tile;
 }
 
 static void term_clear(uint8_t row, uint8_t col) {
-    vram_fill_at(map_addr(row, col), (TEXT_COLS - col) * 2, 0);
+    vram_fill_at(map_addr(row, col), (misterocket_term_cols - col) * 2, 0);
     dma_wait();
 }
 
 static void term_newline(void) {
-    if (term_row < TEXT_ROWS - 1) {
+    if (term_row < misterocket_term_rows - 1) {
         ++term_row;
         return;
     }
@@ -87,7 +105,7 @@ static void term_back(uint8_t n) {
             --term_col;
         } else if (term_row) {
             --term_row;
-            term_col = TEXT_COLS - 1;
+            term_col = misterocket_term_cols - 1;
         }
     }
 }
@@ -105,7 +123,7 @@ static void term_putc(uint8_t c) {
         if (c == 'K') {
             // Erase the rest of the input, which may go on to later lines.
             term_clear(term_row, term_col);
-            for (uint8_t row = term_row + 1; row < TEXT_ROWS; ++row) {
+            for (uint8_t row = term_row + 1; row < misterocket_term_rows; ++row) {
                 term_clear(row, 0);
             }
         } else if (c == 'D') {
@@ -120,9 +138,8 @@ static void term_putc(uint8_t c) {
     } else if (c == '\b') {
         term_back(1);
     } else if (c >= ' ') {
-        text_at(term_col, map_row(term_row));
-        text_putc(c);
-        if (++term_col == TEXT_COLS) {
+        term_draw(term_row, term_col, c, 15);
+        if (++term_col == misterocket_term_cols) {
             term_col = 0;
             term_newline();
         }
@@ -135,28 +152,32 @@ void misterocket_term_init(void) {
 }
 
 void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len, uint8_t color) {
-    text_set_color(color);
-    text_at(col, map_row(row));
-    for (; len && col < TEXT_COLS; --len, ++col) {
-        text_putc(*str++);
+    for (; len && col < misterocket_term_cols; --len, ++col) {
+        term_draw(row, col, *str++, color);
     }
-    text_set_color(15);
 }
 
 void misterocket_term_clear(void) {
-    for (uint8_t row = 0; row < TEXT_ROWS; ++row) {
+    for (uint8_t row = 0; row < misterocket_term_rows; ++row) {
         term_clear(row, 0);
     }
     term_col = 0;
     term_row = 0;
 }
 
-void misterocket_term_restore(void) {
+void misterocket_term_restore(bool hires) {
+    if (hires != term_hires) {
+        term_hires = hires;
+        misterocket_term_cols = hires ? 80 : TEXT_COLS;
+        misterocket_term_rows = hires ? 60 : TEXT_ROWS;
+        misterocket_term_clear();
+    }
+    uint32_t map = hires ? HIRES_MAP : TEXT_MAP;
     extern const uint8_t font8x8[];
     vram_write_at(TEXT_FONT, font8x8, 96 * 8);
     uint8_t regs[15] = {
-        LAYER_1BPP | LAYER_MAPW64 | LAYER_MAPH32, 0,
-        (uint8_t)TEXT_MAP, (uint8_t)(TEXT_MAP >> 8), (uint8_t)(TEXT_MAP >> 16),
+        LAYER_1BPP | (hires ? LAYER_MAPW128 | LAYER_MAPH64 : LAYER_MAPW64 | LAYER_MAPH32), 0,
+        map, map >> 8, map >> 16,
         (uint8_t)TEXT_FONT, (uint8_t)(TEXT_FONT >> 8), (uint8_t)(TEXT_FONT >> 16),
     };
     layer_set(TEXT_LAYER, regs);

@@ -155,6 +155,7 @@ def play():
 
 def main():
     try:
+        m.reset()  # 320x240, if it was 640x480
         m.cls()
         draw()
         while True:
