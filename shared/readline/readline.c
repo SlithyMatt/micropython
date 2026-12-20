@@ -207,6 +207,18 @@ int readline_process_char(int c) {
         } else if (process_nl(c)) {
             // newline
             mp_hal_stdout_tx_str("\r\n");
+            #if MICROPY_REPL_BLANK_LINE_ENDS_BLOCK
+            if (rl.orig_line_len > 0) {
+                // a continuation line with only spaces counts as empty
+                size_t i = rl.orig_line_len;
+                while (i < rl.line->len && rl.line->buf[i] == ' ') {
+                    ++i;
+                }
+                if (i == rl.line->len) {
+                    vstr_cut_tail_bytes(rl.line, i - rl.orig_line_len);
+                }
+            }
+            #endif
             readline_push_history(vstr_null_terminated_str(rl.line) + rl.orig_line_len);
             return 0;
         } else if (c == 27) {

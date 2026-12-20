@@ -8,6 +8,7 @@
 #define MICROPY_ENABLE_COMPILER             (1)
 #define MICROPY_HELPER_REPL                 (1)
 #define MICROPY_REPL_AUTO_INDENT            (1)
+#define MICROPY_REPL_BLANK_LINE_ENDS_BLOCK  (1)
 #define MICROPY_KBD_EXCEPTION               (1)
 #define MICROPY_PERSISTENT_CODE_LOAD        (1)
 #define MICROPY_ENABLE_SOURCE_LINE          (1)

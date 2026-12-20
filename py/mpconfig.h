@@ -930,6 +930,12 @@ typedef uint64_t mp_uint_t;
 #define MICROPY_REPL_AUTO_INDENT (MICROPY_CONFIG_ROM_LEVEL_AT_LEAST_EXTRA_FEATURES)
 #endif
 
+// Whether a line with only spaces ends a compound statement in the REPL, as an empty
+// line does, so that one press of enter is enough after an auto-indent
+#ifndef MICROPY_REPL_BLANK_LINE_ENDS_BLOCK
+#define MICROPY_REPL_BLANK_LINE_ENDS_BLOCK (0)
+#endif
+
 // Whether port requires event-driven REPL functions
 #ifndef MICROPY_REPL_EVENT_DRIVEN
 #define MICROPY_REPL_EVENT_DRIVEN (0)

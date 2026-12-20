@@ -235,6 +235,7 @@ What's different here
 - File names can be up to 64 characters, from Latin-1. Files with other names show their short
   (8.3) names. There is no clock, so files are dated 1 January 2018.
 - `time` has a resolution of one video frame.
+- At the prompt, one blank line ends an indented block, as in standard Python. Other ports need three.
 
 How it fits
 -----------
