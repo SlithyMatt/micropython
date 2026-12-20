@@ -121,7 +121,7 @@ $(BUILD)/micropython.R88: $(BUILD)/firmware.elf
 
 # "make run DISK=file" mounts a data disk.
 run: $(BUILD)/micropython.R88
-	$(MREMU) --keyboard $(if $(DISK),--disk $(DISK)) $<
+	$(MREMU) --keyboard --scale 2 $(if $(DISK),--disk $(DISK)) $<
 
 # Runs one test at a time, and takes about 20 minutes.  The excluded tests need the
 # unittest module, which isn't built in.
