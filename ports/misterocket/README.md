@@ -39,9 +39,16 @@ MicroPython starts. `boot.py` and then `main.py` run from it if they are there, 
 `/` and `/lib`. To use a disk that was mounted later, press Ctrl-D to restart MicroPython.
 
 The easiest way to get a disk is to download `python.DAT` from the
-[releases](https://github.com/SlithyMatt/micropython/releases). It's an empty 16 MB disk, already
-formatted. Put it in `games/MiSTeRocket`. If you already have a `python.DAT` there, don't replace it,
-or you'll lose the files on it.
+[releases](https://github.com/SlithyMatt/micropython/releases). It's a 16 MB disk, already
+formatted, with an example game. Put it in `games/MiSTeRocket`. If you already have a `python.DAT`
+there, don't replace it, or you'll lose the files on it.
+
+The game is [Catch the falling stars](examples/stars.py), for one player with a controller. It takes
+about 5 seconds to start:
+
+    >>> import stars
+
+Press Ctrl-C to leave it. Its source is also on the disk, as `/src/stars.py`.
 
 If you want a different size, you can make a disk and format it yourself. The core can't make the
 file, so make an empty one on a computer, of at least 64 KB, and put it in `games/MiSTeRocket`. For
@@ -129,6 +136,8 @@ note when A is pressed:
             x += 2
         if m.pressed() & m.A:
             m.fm(0, 60)
+
+[`examples/stars.py`](examples/stars.py) is a whole game.
 
 Press Ctrl-C to stop it, and Ctrl-D or `m.reset()` to clear its graphics and sounds. In the emulator
 with no game controller, press F9 to use the keyboard as one.
