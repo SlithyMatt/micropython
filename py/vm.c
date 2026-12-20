@@ -124,7 +124,7 @@
     DECODE_ULABEL; /* except labels are always forward */ \
     ++exc_sp; \
     exc_sp->handler = ip + ulab; \
-    exc_sp->val_sp = MP_TAGPTR_MAKE(sp, ((with_or_finally) << 1)); \
+    exc_sp->val_sp = MP_TAGPTR_MAKE(sp, (with_or_finally)); \
     exc_sp->prev_exc = NULL; \
 } while (0)
 
@@ -257,7 +257,7 @@ mp_vm_return_kind_t MICROPY_WRAP_MP_EXECUTE_BYTECODE(mp_execute_bytecode)(mp_cod
 #else
     #define DISPATCH() goto dispatch_loop
     #define DISPATCH_WITH_PEND_EXC_CHECK() goto pending_exception_check
-    #define ENTRY(op) case op
+    #define ENTRY(op) case MICROPY_VM_OPCODE_CASE(op)
     #define ENTRY_DEFAULT default
 #endif
 
@@ -690,7 +690,7 @@ unwind_jump:;
                         unum -= 1;
                         assert(exc_sp >= exc_stack);
 
-                        if (MP_TAGPTR_TAG1(exc_sp->val_sp)) {
+                        if (MP_TAGPTR_TAG0(exc_sp->val_sp)) {
                             if (exc_sp->handler >= ip) {
                                 // Found a finally handler that isn't active; run it.
                                 // Getting here the stack looks like:
@@ -1122,7 +1122,7 @@ unwind_jump:;
 unwind_return:
                     // Search for and execute finally handlers that aren't already active
                     while (exc_sp >= exc_stack) {
-                        if (MP_TAGPTR_TAG1(exc_sp->val_sp)) {
+                        if (MP_TAGPTR_TAG0(exc_sp->val_sp)) {
                             if (exc_sp->handler >= ip) {
                                 // Found a finally handler that isn't active; run it.
                                 // Getting here the stack looks like:
@@ -1308,6 +1308,7 @@ yield:
                     MARK_EXC_IP_SELECTIVE();
                 #else
                 ENTRY_DEFAULT:
+                    MICROPY_VM_HOOK_UNHANDLED_OPCODE
                     if (ip[-1] < MP_BC_LOAD_CONST_SMALL_INT_MULTI + MP_BC_LOAD_CONST_SMALL_INT_MULTI_NUM) {
                         PUSH(MP_OBJ_NEW_SMALL_INT((mp_int_t)ip[-1] - MP_BC_LOAD_CONST_SMALL_INT_MULTI - MP_BC_LOAD_CONST_SMALL_INT_MULTI_EXCESS));
                         DISPATCH();
@@ -1397,6 +1398,7 @@ pending_exception_check:
         } else {
 exception_handler:
             // exception occurred
+            MICROPY_VM_HOOK_EXCEPTION
 
             #if MICROPY_PY_SYS_EXC_INFO
             MP_STATE_VM(cur_exception) = nlr.ret_val;

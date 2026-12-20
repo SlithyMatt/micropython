@@ -170,6 +170,12 @@ static size_t read_uint(mp_reader_t *reader) {
     size_t unum = 0;
     for (;;) {
         byte b = reader->readbyte(reader->data);
+        #if MP_INT_MAX < INT32_MAX
+        // Lengths of data that could never fit in memory could otherwise wrap around.
+        if (unum > (SIZE_MAX >> 7)) {
+            mp_raise_ValueError(MP_ERROR_TEXT("incompatible .mpy file"));
+        }
+        #endif
         unum = (unum << 7) | (b & 0x7f);
         if ((b & 0x80) == 0) {
             break;

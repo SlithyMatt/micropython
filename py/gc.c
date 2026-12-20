@@ -185,7 +185,12 @@ static void gc_setup_area(mp_state_mem_area_t *area, void *start, void *end) {
     //     P = A * BLOCKS_PER_ATB * BYTES_PER_BLOCK
     // => T = A * (1 + BLOCKS_PER_ATB / BLOCKS_PER_FTB + BLOCKS_PER_ATB / BLOCKS_PER_WTB + BLOCKS_PER_ATB / BLOCKS_PER_STB + BLOCKS_PER_ATB * BYTES_PER_BLOCK)
     size_t total_byte_len = (byte *)end - (byte *)start;
+    #if SIZE_MAX > 0xffff
     area->gc_alloc_table_byte_len = (total_byte_len - GC_AREA_TABLE_OVERHEAD_BYTES) * MP_BITS_PER_BYTE / GC_AREA_BITS_PER_ATB_BYTE;
+    #else
+    // The size in bits may not fit in a size_t.
+    area->gc_alloc_table_byte_len = (uint32_t)(total_byte_len - GC_AREA_TABLE_OVERHEAD_BYTES) * MP_BITS_PER_BYTE / GC_AREA_BITS_PER_ATB_BYTE;
+    #endif
 
     area->gc_alloc_table_start = (byte *)start;
 
@@ -541,9 +546,20 @@ void gc_collect_root(void **ptrs, size_t len) {
     #if !MICROPY_GC_SPLIT_HEAP
     mp_state_mem_area_t *area = &MP_STATE_MEM(area);
     #endif
+    #if MICROPY_GC_UNALIGNED_POINTERS
+    len = len ? len * sizeof(void *) - (sizeof(void *) - 1) : 0;
+    #endif
     for (size_t i = 0; i < len; i++) {
         MICROPY_GC_HOOK_LOOP(i);
+        #if MICROPY_GC_UNALIGNED_POINTERS
+        const byte *ptr_loc = (const byte *)ptrs + i;
+        if (*ptr_loc & (BYTES_PER_BLOCK - 1)) {
+            continue; // quickly reject values that aren't aligned on a block (little endian only)
+        }
+        void *ptr = gc_get_ptr((void **)ptr_loc, 0);
+        #else
         void *ptr = gc_get_ptr(ptrs, i);
+        #endif
         #if MICROPY_GC_SPLIT_HEAP
         mp_state_mem_area_t *area = gc_verify_ptr_get_area(ptr);
         if (!area) {
@@ -600,10 +616,20 @@ static void gc_mark_subtree(size_t block)
         assert(area->gc_pool_start + (block + n_blocks) * BYTES_PER_BLOCK <= area->gc_pool_end);
 
         // check this block's children
+        #if MICROPY_GC_UNALIGNED_POINTERS
+        const byte *ptrs = (const byte *)PTR_FROM_BLOCK(area, block);
+        for (size_t i = n_blocks ? n_blocks * BYTES_PER_BLOCK - (sizeof(void *) - 1) : 0; i > 0; i--, ptrs++) {
+            MICROPY_GC_HOOK_LOOP(i);
+            if (*ptrs & (BYTES_PER_BLOCK - 1)) {
+                continue; // quickly reject values that aren't aligned on a block (little endian only)
+            }
+            void *ptr = *(void **)ptrs;
+        #else
         void **ptrs = (void **)PTR_FROM_BLOCK(area, block);
         for (size_t i = n_blocks * BYTES_PER_BLOCK / sizeof(void *); i > 0; i--, ptrs++) {
             MICROPY_GC_HOOK_LOOP(i);
             void *ptr = *ptrs;
+        #endif
             // If this is a heap pointer that hasn't been marked, mark it and push
             // it's children to the stack.
             #if MICROPY_GC_SPLIT_HEAP

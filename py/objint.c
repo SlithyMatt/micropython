@@ -106,9 +106,9 @@ static mp_fp_as_int_class_t mp_classify_fp_as_int(mp_float_t val) {
     #endif
     #define MP_FLOAT_SIGN_SHIFT_I32 ((MP_FLOAT_FRAC_BITS + MP_FLOAT_EXP_BITS) % 32)
     #define MP_FLOAT_EXP_SHIFT_I32 (MP_FLOAT_FRAC_BITS % 32)
-    #define MP_FLOAT_EXP_MASK (((1U << MP_FLOAT_EXP_BITS) - 1U) << MP_FLOAT_EXP_SHIFT_I32)
+    #define MP_FLOAT_EXP_MASK ((((uint32_t)1 << MP_FLOAT_EXP_BITS) - 1U) << MP_FLOAT_EXP_SHIFT_I32)
 
-    if (e & (1U << MP_FLOAT_SIGN_SHIFT_I32)) {
+    if (e & ((uint32_t)1 << MP_FLOAT_SIGN_SHIFT_I32)) {
         #if MICROPY_FLOAT_IMPL == MICROPY_FLOAT_IMPL_DOUBLE
         e |= u.i[MP_ENDIANNESS_BIG] != 0;
         #endif
@@ -116,19 +116,19 @@ static mp_fp_as_int_class_t mp_classify_fp_as_int(mp_float_t val) {
             // -0 and subnormal
             e = 0;
         } else {
-            e += ((1U << MP_FLOAT_EXP_BITS) - 1) << MP_FLOAT_EXP_SHIFT_I32;
+            e += (((uint32_t)1 << MP_FLOAT_EXP_BITS) - 1) << MP_FLOAT_EXP_SHIFT_I32;
         }
     } else {
-        e &= ~((1U << MP_FLOAT_EXP_SHIFT_I32) - 1);
+        e &= ~(((uint32_t)1 << MP_FLOAT_EXP_SHIFT_I32) - 1);
     }
     // 8 * sizeof(uintptr_t) counts the number of bits for a small int
     // TODO provide a way to configure this properly
     #if MICROPY_OBJ_REPR == MICROPY_OBJ_REPR_B
-    if (e <= ((8 * sizeof(uintptr_t) + MP_FLOAT_EXP_BIAS - 4) << MP_FLOAT_EXP_SHIFT_I32)) {
+    if (e <= ((uint32_t)(8 * sizeof(uintptr_t) + MP_FLOAT_EXP_BIAS - 4) << MP_FLOAT_EXP_SHIFT_I32)) {
         return MP_FP_CLASS_FIT_SMALLINT;
     }
     #else
-    if (e <= ((8 * sizeof(uintptr_t) + MP_FLOAT_EXP_BIAS - 3) << MP_FLOAT_EXP_SHIFT_I32)) {
+    if (e <= ((uint32_t)(8 * sizeof(uintptr_t) + MP_FLOAT_EXP_BIAS - 3) << MP_FLOAT_EXP_SHIFT_I32)) {
         return MP_FP_CLASS_FIT_SMALLINT;
     }
     #endif
@@ -472,3 +472,12 @@ MP_DEFINE_CONST_OBJ_TYPE(
     binary_op, mp_obj_int_binary_op,
     locals_dict, &int_locals_dict
     );
+
+mp_obj_t mp_obj_new_int_from_u32(uint32_t value) {
+    #if MP_INT_MAX < INT32_MAX
+    if (value > MP_SMALL_INT_MAX) {
+        return mp_obj_new_int_from_ull(value);
+    }
+    #endif
+    return mp_obj_new_int_from_uint(value);
+}

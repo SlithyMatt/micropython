@@ -1011,6 +1011,7 @@ static inline mp_obj_t mp_obj_new_bool(mp_int_t x) {
 mp_obj_t mp_obj_new_cell(mp_obj_t obj);
 mp_obj_t mp_obj_new_int(mp_int_t value);
 mp_obj_t mp_obj_new_int_from_uint(mp_uint_t value);
+mp_obj_t mp_obj_new_int_from_u32(uint32_t value); // the same, unless mp_uint_t is less than 32 bits
 #if MICROPY_LONGINT_IMPL == MICROPY_LONGINT_IMPL_NONE
 MP_NORETURN mp_obj_t mp_obj_bigint_not_supported();
 #define mp_obj_new_int_from_str_len(str, len, neg, base) (mp_obj_bigint_not_supported())

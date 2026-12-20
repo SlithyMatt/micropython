@@ -460,7 +460,11 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_stream___exit___obj, 4, 4, mp_stream___ex
 
 static mp_obj_t stream_seek(size_t n_args, const mp_obj_t *args) {
     // TODO: Could be uint64
+    #if MP_INT_MAX < INT32_MAX
+    mp_off_t offset = mp_obj_get_ll(args[1]);
+    #else
     mp_off_t offset = mp_obj_get_int(args[1]);
+    #endif
     int whence = MP_SEEK_SET;
     if (n_args == 3) {
         whence = mp_obj_get_int(args[2]);
@@ -478,7 +482,11 @@ static mp_obj_t stream_seek(size_t n_args, const mp_obj_t *args) {
     }
 
     // TODO: Could be uint64
+    #if MP_INT_MAX < INT32_MAX
+    return mp_obj_new_int_from_u32(res);
+    #else
     return mp_obj_new_int_from_uint(res);
+    #endif
 }
 MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_stream_seek_obj, 2, 3, stream_seek);
 

@@ -205,7 +205,7 @@ static float mp_decode_half_float(uint16_t hf) {
         ++e;
     }
 
-    fpu.i = ((hf & 0x8000u) << 16) | (e << 23) | (m << 13);
+    fpu.i = ((uint32_t)(hf & 0x8000u) << 16) | ((uint32_t)e << 23) | ((uint32_t)m << 13);
     return fpu.f;
 }
 
@@ -256,6 +256,17 @@ static uint16_t mp_encode_half_float(float x) {
 mp_obj_t mp_binary_get_val_array(char typecode, void *p, size_t index) {
     mp_int_t val = 0;
     switch (typecode) {
+        #if MP_INT_MAX < INT32_MAX
+        // A short may not fit in a small int, nor a long in mp_int_t.
+        case 'h':
+            return mp_obj_new_int(((short *)p)[index]);
+        case 'H':
+            return mp_obj_new_int_from_uint(((unsigned short *)p)[index]);
+        case 'l':
+            return mp_obj_new_int_from_ll(((long *)p)[index]);
+        case 'L':
+            return mp_obj_new_int_from_ull(((unsigned long *)p)[index]);
+        #endif
         case 'b':
             val = ((signed char *)p)[index];
             break;
@@ -263,20 +274,22 @@ mp_obj_t mp_binary_get_val_array(char typecode, void *p, size_t index) {
         case 'B':
             val = ((unsigned char *)p)[index];
             break;
+        #if MP_INT_MAX >= INT32_MAX
         case 'h':
             val = ((short *)p)[index];
             break;
         case 'H':
             val = ((unsigned short *)p)[index];
             break;
-        case 'i':
-            return mp_obj_new_int(((int *)p)[index]);
-        case 'I':
-            return mp_obj_new_int_from_uint(((unsigned int *)p)[index]);
         case 'l':
             return mp_obj_new_int(((long *)p)[index]);
         case 'L':
             return mp_obj_new_int_from_uint(((unsigned long *)p)[index]);
+        #endif
+        case 'i':
+            return mp_obj_new_int(((int *)p)[index]);
+        case 'I':
+            return mp_obj_new_int_from_uint(((unsigned int *)p)[index]);
         #if MICROPY_LONGINT_IMPL != MICROPY_LONGINT_IMPL_NONE
         case 'q':
             return mp_obj_new_int_from_ll(((long long *)p)[index]);
@@ -444,6 +457,27 @@ void mp_binary_set_val(char struct_type, char val_type, mp_obj_t val_in, byte *p
         case 'e':
             val = mp_encode_half_float(mp_obj_get_float_to_f(val_in));
             break;
+        #if MP_INT_MAX < INT32_MAX
+        case 'f':
+        case 'd': {
+            // Neither of these fits in mp_uint_t.
+            union {
+                byte b[sizeof(double)];
+                float f;
+                double d;
+            } fp;
+            if (val_type == 'f') {
+                fp.f = mp_obj_get_float_to_f(val_in);
+            } else {
+                fp.d = mp_obj_get_float_to_d(val_in);
+            }
+            bool reverse = (struct_type == '>') != MP_ENDIANNESS_BIG;
+            for (size_t i = 0; i < size; ++i) {
+                p[i] = fp.b[reverse ? size - 1 - i : i];
+            }
+            return;
+        }
+        #else
         case 'f': {
             union {
                 uint32_t i;
@@ -472,6 +506,7 @@ void mp_binary_set_val(char struct_type, char val_type, mp_obj_t val_in, byte *p
             }
             break;
         }
+        #endif
         #endif
         default:
             // Typecode is a standard integer

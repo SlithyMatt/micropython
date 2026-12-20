@@ -37,6 +37,8 @@
 // It may not match the platform-specific `mp_timestamp_t`.
 #if MICROPY_TIME_SUPPORT_Y2100_AND_BEYOND || MICROPY_TIME_SUPPORT_Y1969_AND_BEFORE
 typedef long long timeutils_timestamp_t;
+#elif MP_INT_MAX < INT32_MAX
+typedef uint32_t timeutils_timestamp_t;
 #else
 typedef mp_uint_t timeutils_timestamp_t;
 #endif

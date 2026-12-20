@@ -758,6 +758,24 @@ typedef uint64_t mp_uint_t;
 #define MICROPY_HAS_FILE_READER (MICROPY_READER_POSIX || MICROPY_READER_VFS)
 #endif
 
+// Hooks for a port to compile vm.c more than once, with each copy handling only some
+// of the opcodes, so that each fits in a code bank.  They need computed goto disabled.
+// This maps an opcode to its case label.  Opcodes that are mapped to values above 0xff
+// are left out, and go to the hook below.
+#ifndef MICROPY_VM_OPCODE_CASE
+#define MICROPY_VM_OPCODE_CASE(op) op
+#endif
+
+// Hook for the VM when an opcode has no case label; ip points to the byte after it.
+#ifndef MICROPY_VM_HOOK_UNHANDLED_OPCODE
+#define MICROPY_VM_HOOK_UNHANDLED_OPCODE
+#endif
+
+// Hook for the VM at the start of its exception handler; the exception is nlr.ret_val.
+#ifndef MICROPY_VM_HOOK_EXCEPTION
+#define MICROPY_VM_HOOK_EXCEPTION
+#endif
+
 // Hook for the VM at the start of the opcode loop (can contain variable
 // definitions usable by the other hook functions)
 #ifndef MICROPY_VM_HOOK_INIT
@@ -811,6 +829,13 @@ typedef uint64_t mp_uint_t;
 // Whether to provide m_tracked_calloc, m_tracked_free functions
 #ifndef MICROPY_TRACKED_ALLOC
 #define MICROPY_TRACKED_ALLOC (0)
+#endif
+
+// Whether the compiler may place pointers at odd addresses, which is the case on
+// machines where every type has an alignment of 1.  If so then the garbage collector
+// looks for pointers at every byte offset, not just at multiples of the pointer size.
+#ifndef MICROPY_GC_UNALIGNED_POINTERS
+#define MICROPY_GC_UNALIGNED_POINTERS (0)
 #endif
 
 // Whether to enable finalisers in the garbage collector (ie call __del__)

@@ -252,8 +252,14 @@ static const uint16_t *get_rule_arg(uint8_t r_id) {
     return &rule_arg_combined_table[off];
 }
 
+// Pointers to parse nodes have their lower 2 bits clear, so nodes must be 4-byte aligned.
+// This rounding only has an effect on machines with 16-bit pointers.
+#define PARSE_NODE_ALIGN(num_bytes) (((num_bytes) + 3) & ~(size_t)3)
+
 static void *parser_alloc(parser_t *parser, size_t num_bytes) {
     // use a custom memory allocator to store parse nodes sequentially in large chunks
+
+    num_bytes = PARSE_NODE_ALIGN(num_bytes);
 
     mp_parse_chunk_t *chunk = parser->cur_chunk;
 
@@ -298,7 +304,7 @@ static void parser_free_parse_node_struct(parser_t *parser, mp_parse_node_struct
     mp_parse_chunk_t *chunk = parser->cur_chunk;
     if (chunk->data <= (byte *)pns && (byte *)pns < chunk->data + chunk->union_.used) {
         size_t num_bytes = sizeof(mp_parse_node_struct_t) + sizeof(mp_parse_node_t) * MP_PARSE_NODE_STRUCT_NUM_NODES(pns);
-        chunk->union_.used -= num_bytes;
+        chunk->union_.used -= PARSE_NODE_ALIGN(num_bytes);
     }
 }
 #endif

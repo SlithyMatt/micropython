@@ -126,7 +126,7 @@ const machine_mem_obj_t machine_mem32_obj = {{&machine_mem_type}, 4};
 // machine_mem_backup_regions[] table provided by each port.  typecode is the
 // base array typecode char ('B' for uint8, 'I' for uint32).
 #define BACKUP_MV(typecode, len, ptr) \
-    {{&mp_type_memoryview}, (typecode) | MP_OBJ_ARRAY_TYPECODE_FLAG_RW, 0, (len), (ptr)}
+    MP_OBJ_ARRAY_INIT(&mp_type_memoryview, (typecode) | MP_OBJ_ARRAY_TYPECODE_FLAG_RW, 0, (len), (ptr))
 
 // The port provides machine_mem_backup_regions[] in this file.
 #include MICROPY_PY_MACHINE_MEM_BACKUP_INCLUDEFILE

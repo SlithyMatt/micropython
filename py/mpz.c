@@ -1611,7 +1611,7 @@ bool mpz_as_bytes(const mpz_t *z, bool big_endian, bool as_signed, size_t len, b
     int bits = 0;
     mpz_dbl_dig_t d = 0;
     mpz_dbl_dig_t carry = 1;
-    mpz_dig_t val = 0;
+    unsigned int val = 0; // must be wider than a byte, to have the carry
     size_t olen = len; // bytes in output buffer
     for (size_t zlen = z->len; zlen > 0; --zlen) {
         bits += DIG_SIZE;

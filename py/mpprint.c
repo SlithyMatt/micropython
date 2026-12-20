@@ -77,7 +77,7 @@ int mp_print_strn(const mp_print_t *print, const char *str, size_t len, unsigned
     int pad_size;
     int total_chars_printed = 0;
     const char *pad_chars;
-    char grouping = flags >> PF_FLAG_SEP_POS;
+    char grouping = (unsigned int)flags >> PF_FLAG_SEP_POS;
 
     if (!fill || fill == ' ') {
         pad_chars = pad_spaces;
@@ -277,7 +277,7 @@ int mp_print_mp_int(const mp_print_t *print, mp_obj_t x, unsigned int base, int 
     int prefix_len = prefix - prefix_buf;
     prefix = prefix_buf;
 
-    char comma = flags >> PF_FLAG_SEP_POS;
+    char comma = (unsigned int)flags >> PF_FLAG_SEP_POS;
 
     // The size of this buffer is rather arbitrary. If it's not large
     // enough, a dynamic one will be allocated.

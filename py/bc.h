@@ -288,9 +288,10 @@ const byte *mp_bytecode_print_str(const mp_print_t *print, const byte *ip_start,
 #define mp_bytecode_print_inst(print, code, x_table) mp_bytecode_print2(print, code, 1, x_table)
 
 // Helper macros to access pointer with least significant bits holding flags
-#define MP_TAGPTR_PTR(x) ((void *)((uintptr_t)(x) & ~((uintptr_t)3)))
+// Only bit 0 is available for a tag, because pointers to mp_obj_t are only 2-byte
+// aligned on machines with 16-bit pointers.
+#define MP_TAGPTR_PTR(x) ((void *)((uintptr_t)(x) & ~((uintptr_t)1)))
 #define MP_TAGPTR_TAG0(x) ((uintptr_t)(x) & 1)
-#define MP_TAGPTR_TAG1(x) ((uintptr_t)(x) & 2)
 #define MP_TAGPTR_MAKE(ptr, tag) ((void *)((uintptr_t)(ptr) | (tag)))
 
 static inline void mp_module_context_alloc_tables(mp_module_context_t *context, size_t n_qstr, size_t n_obj) {

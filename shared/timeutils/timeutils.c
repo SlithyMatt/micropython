@@ -188,7 +188,7 @@ timeutils_timestamp_t timeutils_seconds_since_1970(mp_uint_t year, mp_uint_t mon
     #endif
     res += timeutils_year_day(year, month, date) - 1;
     res *= 86400;
-    res += hour * 3600 + minute * 60 + second;
+    res += (timeutils_timestamp_t)hour * 3600 + minute * 60 + second;
     return res;
 }
 

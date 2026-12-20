@@ -525,7 +525,7 @@ mp_obj_t mp_obj_id(mp_obj_t o_in) {
         // into low half of address space, and "system" into upper half.
         // We're going to take advantage of that and return small int
         // (signed) for such "user" addresses.
-        return MP_OBJ_NEW_SMALL_INT(id);
+        return mp_obj_new_int(id);
     } else {
         // If that didn't work, well, let's return long int, just as
         // a (big) positive value, so it will never clash with the range

@@ -33,13 +33,19 @@
 #define MP_OBJ_ARRAY_TYPECODE_FLAG_RW (0x80)
 
 // Bit size used for mp_obj_array_t.free member.
+#if SIZE_MAX > 0xffff
 #define MP_OBJ_ARRAY_FREE_SIZE_BITS (8 * sizeof(size_t) - 8)
+#else
+// With a 16-bit size_t, 8 bits would not be enough: use a full-width field.
+#define MP_OBJ_ARRAY_FREE_SIZE_BITS (8 * sizeof(size_t))
+#endif
 
 // This structure is used for all of bytearray, array.array, memoryview
 // objects.  Note that memoryview has different meaning for some fields,
 // see comment at the beginning of objarray.c.
 typedef struct _mp_obj_array_t {
     mp_obj_base_t base;
+    #if SIZE_MAX > 0xffff
     size_t typecode : 8;
     // free is number of unused elements after len used elements
     // alloc size = len + free
@@ -50,12 +56,24 @@ typedef struct _mp_obj_array_t {
     size_t free : MP_OBJ_ARRAY_FREE_SIZE_BITS;
     size_t len; // in elements
     void *items;
+    #else
+    // Same members, but "free" goes last so that "len" and "items" stay at the
+    // same offsets as in mp_obj_str_t (see MP_STATIC_ASSERT_STR_ARRAY_COMPATIBLE).
+    size_t typecode;
+    size_t len;
+    void *items;
+    size_t free;
+    #endif
 } mp_obj_array_t;
+
+// Static initialiser which doesn't depend on the order of the members.
+#define MP_OBJ_ARRAY_INIT(type_, typecode_, free_, len_, items_) \
+    {.base = {(type_)}, .typecode = (typecode_), .free = (free_), .len = (len_), .items = (items_)}
 
 #if MICROPY_PY_BUILTINS_MEMORYVIEW
 
 #define MP_DEFINE_MEMORYVIEW_OBJ(obj_name, typecode, offset, len, ptr) \
-    mp_obj_array_t obj_name = {{&mp_type_memoryview}, (typecode), (offset), (len), (ptr)}
+    mp_obj_array_t obj_name = MP_OBJ_ARRAY_INIT(&mp_type_memoryview, (typecode), (offset), (len), (ptr))
 
 static inline void mp_obj_memoryview_init(mp_obj_array_t *self, size_t typecode, size_t offset, size_t len, void *items) {
     self->base.type = &mp_type_memoryview;

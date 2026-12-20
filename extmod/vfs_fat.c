@@ -155,13 +155,13 @@ static mp_obj_t mp_vfs_fat_ilistdir_it_iternext(mp_obj_t self_in) {
         }
         if (fno.fattrib & AM_DIR) {
             // dir
-            t->items[1] = MP_OBJ_NEW_SMALL_INT(MP_S_IFDIR);
+            t->items[1] = mp_obj_new_int_from_uint(MP_S_IFDIR);
         } else {
             // file
-            t->items[1] = MP_OBJ_NEW_SMALL_INT(MP_S_IFREG);
+            t->items[1] = mp_obj_new_int_from_uint(MP_S_IFREG);
         }
         t->items[2] = MP_OBJ_NEW_SMALL_INT(0); // no inode number
-        t->items[3] = mp_obj_new_int_from_uint(fno.fsize);
+        t->items[3] = mp_obj_new_int_from_u32(fno.fsize);
 
         return MP_OBJ_FROM_PTR(t);
     }
@@ -320,7 +320,7 @@ static mp_obj_t fat_vfs_stat(mp_obj_t vfs_in, mp_obj_t path_in) {
     }
 
     mp_obj_tuple_t *t = MP_OBJ_TO_PTR(mp_obj_new_tuple(10, NULL));
-    mp_int_t mode = 0;
+    mp_uint_t mode = 0;
     if (fno.fattrib & AM_DIR) {
         mode |= MP_S_IFDIR;
     } else {
@@ -334,13 +334,13 @@ static mp_obj_t fat_vfs_stat(mp_obj_t vfs_in, mp_obj_t path_in) {
         (fno.ftime >> 5) & 0x3f,
         2 * (fno.ftime & 0x1f)
         );
-    t->items[0] = MP_OBJ_NEW_SMALL_INT(mode); // st_mode
+    t->items[0] = mp_obj_new_int_from_uint(mode); // st_mode
     t->items[1] = MP_OBJ_NEW_SMALL_INT(0); // st_ino
     t->items[2] = MP_OBJ_NEW_SMALL_INT(0); // st_dev
     t->items[3] = MP_OBJ_NEW_SMALL_INT(0); // st_nlink
     t->items[4] = MP_OBJ_NEW_SMALL_INT(0); // st_uid
     t->items[5] = MP_OBJ_NEW_SMALL_INT(0); // st_gid
-    t->items[6] = mp_obj_new_int_from_uint(fno.fsize); // st_size
+    t->items[6] = mp_obj_new_int_from_u32(fno.fsize); // st_size
     t->items[7] = timeutils_obj_from_timestamp(seconds); // st_atime
     t->items[8] = timeutils_obj_from_timestamp(seconds); // st_mtime
     t->items[9] = timeutils_obj_from_timestamp(seconds); // st_ctime
@@ -363,10 +363,10 @@ static mp_obj_t fat_vfs_statvfs(mp_obj_t vfs_in, mp_obj_t path_in) {
 
     mp_obj_tuple_t *t = MP_OBJ_TO_PTR(mp_obj_new_tuple(10, NULL));
 
-    t->items[0] = MP_OBJ_NEW_SMALL_INT(fatfs->csize * SECSIZE(fatfs)); // f_bsize
+    t->items[0] = mp_obj_new_int_from_u32((uint32_t)fatfs->csize * SECSIZE(fatfs)); // f_bsize
     t->items[1] = t->items[0]; // f_frsize
-    t->items[2] = MP_OBJ_NEW_SMALL_INT((fatfs->n_fatent - 2)); // f_blocks
-    t->items[3] = MP_OBJ_NEW_SMALL_INT(nclst); // f_bfree
+    t->items[2] = mp_obj_new_int_from_u32(fatfs->n_fatent - 2); // f_blocks
+    t->items[3] = mp_obj_new_int_from_u32(nclst); // f_bfree
     t->items[4] = t->items[3]; // f_bavail
     t->items[5] = MP_OBJ_NEW_SMALL_INT(0); // f_files
     t->items[6] = MP_OBJ_NEW_SMALL_INT(0); // f_ffree
