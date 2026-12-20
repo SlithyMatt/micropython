@@ -34,7 +34,7 @@
 // The program file is loaded at the start of the 32 MB.  This is more than it needs, so
 // that its size doesn't change the addresses.  bank.py makes the linker check that.
 #define SDRAM_START (0x100000)
-#define SDRAM_SIZE (0x2000000 - SDRAM_START)
+#define SDRAM_SIZE (MISTEROCKET_EDITOR_START - SDRAM_START)
 
 #define MMU_PAGE(slot) (((volatile uint16_t *)MMU_SLOT0)[slot])
 

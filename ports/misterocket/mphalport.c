@@ -153,6 +153,16 @@ void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len
     }
 }
 
+void misterocket_term_row(uint8_t row, const uint16_t *cells) {
+    uint32_t addr = map_addr(row, 0);
+    misterocket_copy((void *)cells, PAGE_VRAM + (uint16_t)(addr >> 13), (uint16_t)addr & 0x1fff, misterocket_term_cols * 2, false);
+}
+
+void misterocket_term_at(uint8_t col, uint8_t row) {
+    term_col = col;
+    term_row = row;
+}
+
 void misterocket_term_clear(void) {
     for (uint8_t row = 0; row < misterocket_term_rows; ++row) {
         term_clear(row, 0);
@@ -228,12 +238,12 @@ void misterocket_poll(void) {
             mp_sched_keyboard_interrupt();
         } else if (key < 0x80) {
             key_put(key);
-        } else if (key <= KEY_END || key == KEY_DELETE) {
-            // Arrows, Home, End and Delete: the VT100 sequences readline knows.
+        } else if (key <= KEY_PGDN || key == KEY_DELETE) {
+            // Arrows, Home, End, Delete, Page Up and Page Down: VT100 sequences.
             key_put(27);
             key_put('[');
-            if (key == KEY_DELETE) {
-                key_put('3');
+            if (key > KEY_END) {
+                key_put(key == KEY_DELETE ? '3' : key == KEY_PGUP ? '5' : '6');
                 key_put('~');
             } else {
                 key_put("ABDCHF"[key - KEY_UP]);

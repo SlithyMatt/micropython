@@ -53,10 +53,10 @@ MicroPython starts. `boot.py` and then `main.py` run from it if they are there, 
 
 The easiest way to get a disk is to download `python.DAT` from the
 [releases](https://github.com/SlithyMatt/micropython/releases). It's a 16 MB disk, already
-formatted, with an example game. Put it in `games/MiSTeRocket`. If you already have a `python.DAT`
+formatted, with a text editor and an example game. Put it in `games/MiSTeRocket`. If you already have a `python.DAT`
 there, don't replace it, or you'll lose the files on it.
 
-The game is [Catch the falling stars](examples/stars.py), for one player with a controller. It takes
+The editor is described [below](#the-text-editor). The game is [Catch the falling stars](examples/stars.py), for one player with a controller. It takes
 about 5 seconds to start:
 
     >>> import stars
@@ -90,6 +90,37 @@ as well, with 512-byte sectors.
 Close files that you write, or use `with`: the end of a file that is still open isn't on the disk
 yet. Don't choose another file with "Mount Data" while one is open for writing.
 
+The text editor
+---------------
+
+`edit`, on the data disk in the releases, is a text editor that works like nano:
+
+    >>> import edit
+
+It asks for the name of a file, which can be a new one. Type the text, and use these keys, where ^ is
+Ctrl:
+
+| Key | |
+|---|---|
+| Arrows, Home, End, Page Up, Page Down | Move |
+| ^O or ^S | Save |
+| ^X | Exit. It asks first if there are changes to save. |
+| ^W | Find. With nothing typed, find the last text again. |
+| ^K, ^U | Cut a line, and paste. Several ^K in a row cut several lines. |
+| ^T | Go to a line |
+| ^R | Insert another file |
+| ^C | Show where the cursor is |
+| ^G | Help, with the other keys |
+
+Unlike nano, it has no undo. After Enter, a new line is indented like the one before, and more after a
+colon. It works with 40 or 80 columns. Files can be up to 256 KB, as the text is in SDRAM and not in
+Python's memory. To run a program, save it, exit, and `import` it: that also works again after a change.
+
+When it exits, it clears the screen. To get back all of the memory it used, type `del edit` or press
+Ctrl-D.
+
+Its source is [`examples/edit.py`](examples/edit.py), which is also on the disk, as `/src/edit.py`.
+
 Bigger programs: .mpy files
 ---------------------------
 
@@ -110,7 +141,7 @@ for binary data.
 Data in SDRAM
 -------------
 
-The `sdram` module stores bytes in the 31 MB of SDRAM that MicroPython doesn't use. Addresses start
+The `sdram` module stores bytes in the 30 MB of SDRAM that MicroPython doesn't use. Addresses start
 from 0.
 
 - `sdram.size()`: the size in bytes
@@ -264,6 +295,8 @@ window a pointer into the heap. `$E000-$FDFF` has the C variables and the stack.
 - The program file can be up to 1 MB, as `sdram.c` uses the SDRAM after that.
 - `disk.c` connects FatFs to the data disk. It also has the formatter, because FatFs's is bigger
   than a bank, and `ffunicode.c` replaces one with large tables.
+- `editor.c` is the part of the text editor that has to be quick. Its text is in the last 1 MB of the
+  SDRAM.
 - `setjmp.s` has a `setjmp` and `longjmp` that save and restore the mapped bank.
 - `bank.py` runs the toolchain's bank packer, `r88-bank`, and works around problems with it and
   the linker. They are described there.

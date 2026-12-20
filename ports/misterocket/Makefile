@@ -59,6 +59,7 @@ LDFLAGS += --gc-sections -Map=$(BUILD)/firmware.map
 
 SRC_C = \
 	disk.c \
+	editor.c \
 	ffunicode.c \
 	main.c \
 	mathport.c \
