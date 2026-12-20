@@ -54,6 +54,8 @@ int main(void) {
         gc_add(SLOT6_START, SLOT6_END);
         mp_init();
         readline_init0();
+        // After a soft reset, hide the last program's graphics and stop its sounds.
+        misterocket_reset();
 
         bool run = true;
         if (misterocket_disk_mount()) {

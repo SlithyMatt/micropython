@@ -47,7 +47,7 @@ $(BUILD)/extmod/vfs_fat.o: CFLAGS += -Df_mkfs=misterocket_mkfs
 # The part of the main bank to keep for the Python heap, in bytes.  The bank packer
 # fills the rest with the most-called functions, so a smaller heap makes the code
 # faster.  The heap also has the 8 KB of slot 6.
-MAIN_BANK_RESERVE ?= 8700
+MAIN_BANK_RESERVE ?= 7400
 
 # The path must be written as the linker prints it, with no double slashes, because the
 # bank packer's script refers to the libraries by name.
@@ -62,6 +62,7 @@ SRC_C = \
 	ffunicode.c \
 	main.c \
 	mathport.c \
+	modmisterocket.c \
 	mphalport.c \
 	sdram.c \
 	vm.c \

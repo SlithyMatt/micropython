@@ -134,6 +134,37 @@ void misterocket_term_init(void) {
     pal_set(0, (const uint8_t[]) {0, 0, 0});
 }
 
+void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len, uint8_t color) {
+    text_set_color(color);
+    text_at(col, map_row(row));
+    for (; len && col < TEXT_COLS; --len, ++col) {
+        text_putc(*str++);
+    }
+    text_set_color(15);
+}
+
+void misterocket_term_clear(void) {
+    for (uint8_t row = 0; row < TEXT_ROWS; ++row) {
+        term_clear(row, 0);
+    }
+    term_col = 0;
+    term_row = 0;
+}
+
+void misterocket_term_restore(void) {
+    extern const uint8_t font8x8[];
+    vram_write_at(TEXT_FONT, font8x8, 96 * 8);
+    uint8_t regs[15] = {
+        LAYER_1BPP | LAYER_MAPW64 | LAYER_MAPH32, 0,
+        (uint8_t)TEXT_MAP, (uint8_t)(TEXT_MAP >> 8), (uint8_t)(TEXT_MAP >> 16),
+        (uint8_t)TEXT_FONT, (uint8_t)(TEXT_FONT >> 8), (uint8_t)(TEXT_FONT >> 16),
+    };
+    layer_set(TEXT_LAYER, regs);
+    layer_scroll(TEXT_LAYER, 0, term_top * 8);
+    pal_set(241, (const uint8_t[]) {255, 255, 255});
+    layer_on(TEXT_LAYER);
+}
+
 mp_uint_t mp_hal_stdout_tx_strn(const char *str, size_t len) {
     for (size_t i = 0; i < len; ++i) {
         SEMI_PUTC = str[i];
@@ -149,6 +180,8 @@ static uint8_t key_buf[32];
 static uint8_t key_in;
 static uint8_t key_out;
 static uint8_t last_frame;
+
+uint8_t misterocket_joy_pressed[12];
 
 static void key_put(uint8_t c) {
     uint8_t next = (key_in + 1) & (sizeof(key_buf) - 1);
@@ -166,6 +199,9 @@ void misterocket_poll(void) {
     }
     last_frame = frame;
     input_update();
+    for (uint8_t i = 0; i < sizeof(misterocket_joy_pressed); ++i) {
+        misterocket_joy_pressed[i] |= joy_pressed[i];
+    }
     uint8_t key;
     while ((key = key_get()) != 0) {
         if (key == mp_interrupt_char) {

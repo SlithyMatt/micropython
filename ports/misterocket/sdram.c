@@ -49,12 +49,16 @@ void misterocket_copy(void *mem, uint16_t page, uint16_t offset, size_t len, boo
     dma_wait();
 }
 
-static void sdram_copy(mp_obj_t addr_in, void *mem, size_t len, bool to_mem) {
+uint32_t misterocket_sdram_addr(mp_obj_t addr_in, uint32_t len) {
     long long addr = mp_obj_get_ll(addr_in);
     if (addr < 0 || addr > (long long)SDRAM_SIZE - len) {
         mp_raise_ValueError(MP_ERROR_TEXT("address out of range"));
     }
-    uint32_t start = SDRAM_START + (uint32_t)addr;
+    return SDRAM_START + (uint32_t)addr;
+}
+
+static void sdram_copy(mp_obj_t addr_in, void *mem, size_t len, bool to_mem) {
+    uint32_t start = misterocket_sdram_addr(addr_in, len);
     misterocket_copy(mem, start >> 13, start & 0x1fff, len, to_mem);
 }
 

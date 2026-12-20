@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "py/mpconfig.h"
+#include "py/obj.h"
 
 void mp_hal_set_interrupt_char(int c);
 
@@ -16,3 +17,19 @@ void misterocket_copy(void *mem, uint16_t page, uint16_t offset, size_t len, boo
 
 // Returns whether there is a filesystem.
 bool misterocket_disk_mount(void);
+
+// The physical address of len bytes at an address of the sdram module.
+uint32_t misterocket_sdram_addr(mp_obj_t addr, uint32_t len);
+
+MP_DECLARE_CONST_FUN_OBJ_0(misterocket_format_disk_obj);
+
+// Write text without moving the cursor or going past the end of the row.
+void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len, uint8_t color);
+void misterocket_term_clear(void);
+// Show the text layer again, if a program used it or its colors for something else.
+void misterocket_term_restore(void);
+
+// The buttons pressed since they were last read, with the same bytes as the SDK's joy_pressed.
+extern uint8_t misterocket_joy_pressed[12];
+
+void misterocket_reset(void);

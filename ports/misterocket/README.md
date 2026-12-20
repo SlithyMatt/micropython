@@ -105,13 +105,121 @@ Use a `memoryview` for part of a buffer: `sdram.readinto(0, memoryview(buf)[100:
 It holds bytes, not Python objects; use `struct` for numbers. It isn't cleared at the start, and it
 keeps its contents when MicroPython restarts (Ctrl-D).
 
+Graphics, sprites, sound and controllers
+----------------------------------------
+
+These are in the `misterocket` module. This example moves a sprite with the controller, and plays a
+note when A is pressed:
+
+    import misterocket as m
+
+    # A 16x16 sprite with 16 colors is 128 bytes: here, all of color 1.
+    m.vram_fill(0x20000, 128, 0x11)
+    m.palette(1, b"\xff\xc0\x00")
+    m.rect(0, 200, 320, 40, 0x1c, True)
+
+    x = 150
+    while True:
+        m.wait_frame()
+        m.sprite(0, x, 184, 0x20000)
+        buttons = m.joy()
+        if buttons & m.LEFT:
+            x -= 2
+        if buttons & m.RIGHT:
+            x += 2
+        if m.pressed() & m.A:
+            m.fm(0, 60)
+
+Press Ctrl-C to stop it, and Ctrl-D or `m.reset()` to clear its graphics and sounds. In the emulator
+with no game controller, press F9 to use the keyboard as one.
+
+In the lists below, arguments with `=` can be left out, but they can't be given by name. A value out
+of range raises `ValueError`. The [programmer's reference][io] has the details of the hardware.
+
+[io]: https://github.com/SlithyMatt/misterocket/blob/main/docs/IO.md
+
+**The screen** is 320x240 pixels. It has three layers, 0 to 2, with 0 at the back. At the start, layer 0
+is a bitmap with 256 colors and layer 2 is the text. Color 0 is transparent in the layers and the
+sprites.
+
+- `wait_frame(n=1)`: waits for the start of the next frame, or the `n`th. There are 60 a second.
+- `pixel(x, y, color)`: draws a pixel. `pixel(x, y)` returns its color, or `None` off the screen.
+- `line(x1, y1, x2, y2, color)`
+- `rect(x, y, width, height, color, fill=False)`
+- `text(column, row, string, color=15)`: writes on the text layer, which has 40 columns and 30 rows,
+  without moving the cursor. The color is entry `color * 16 + 1` of the palette.
+- `cls()`: clears the text.
+- `palette(first, colors)`: changes colors from number `first`, with three bytes for each: red, green and
+  blue. At the start, a color's number is red (0-7) * 32 + green (0-7) * 4 + blue (0-3).
+- `backdrop(color)`: the color behind everything
+- `show(layer, on=True)`: shows or hides a layer, or the sprites with `show(SPRITES, on)`.
+- `scroll(layer, x, y)`: scrolls a tile map. Bitmaps don't scroll.
+- `bitmap(layer, address=0, bpp=8, palette=0)`: makes a layer a bitmap with 1, 2, 4 or 8 bits per pixel,
+  for `pixel`, `line` and `rect` to draw on. With fewer than 8, its colors start from number
+  `palette * 16`. It isn't cleared.
+- `tilemap(layer, map, tiles, bpp=4, width=64, height=32, size=8)`: makes a layer a map of 8x8 or 16x16
+  tiles, with the addresses of the map and of the tiles. The width and height are 32, 64 or 128 tiles.
+- `hires(on)`: 640x480 pixels. Use a bitmap with 1 or 2 bits per pixel. The text is still 40 columns, and
+  some of it shows twice.
+
+**Video memory** is 256 KB, for the bitmap, tiles, maps and sprites. The bitmap uses 0 to 0x12BFF at the
+start, and the text uses 0x1EC00 to 0x1FFFF. The rest is free.
+
+- `vram_write(address, buf)`
+- `vram_readinto(address, buf)`
+- `vram_fill(address, length, value)`
+- `vram_load(address, sdram_address, length)`: copies from the memory of the `sdram` module, which is the
+  way to show big pictures: 75 KB takes 20 ms.
+
+**Sprites** are numbered 0 to 511, with the lower ones in front.
+
+- `sprite(n, x, y, address, width=16, height=16, bpp=4, palette=0, priority=2, flip=0)`: shows a sprite.
+  Its graphics are at an address in video memory, which must be a multiple of 32. The sizes are 8, 16, 32
+  or 64, with 4 or 8 bits per pixel. The priority is 0 for behind all the layers, 1 or 2 for in front of
+  layer 0 or 1, and 3 for in front of the text. `flip` is 1 for left to right, 2 for upside down, or 3 for
+  both.
+- `sprite_move(n, x, y)`: this is faster than `sprite`.
+- `sprite_hide(n)`, or `sprite_hide()` for all of them
+- `collision()`: whether any two sprites touched in the last frame
+
+**Sound** comes from 16 simple voices, 8 FM channels (a YM2151), and 8 channels for samples. Notes are MIDI
+numbers: 60 is middle C.
+
+- `psg(voice, frequency, volume=48, wave=PULSE, width=128, pan=0)`: plays a tone in Hz until it's changed,
+  or stopped with `psg(voice)`. The volume is 0 to 63, and the wave is `PULSE`, `SAW`, `TRIANGLE` or
+  `NOISE`. `pan` is -1 for the left, 1 for the right, or 0 for both.
+- `hz(note)`: the frequency of a note
+- `fm(channel, note)`: plays a note, from 13 to 108. `fm(channel)` releases it.
+- `fm_patch(channel, patch)`: changes the instrument, with pairs of bytes: a YM2151 register for channel 0,
+  and its value. `fm_patch(channel)` goes back to the first one, an electric piano.
+- `fm_write(register, value)`
+- `pcm(channel, sdram_address, length, rate=8000, volume=255, loop=None, bits=8, pan=0)`: plays signed
+  samples, 8 or 16 bits, from the memory of the `sdram` module. The length is in samples. `loop` is the
+  sample to go back to at the end. `pcm(channel)` stops it.
+- `playing(channel)`: whether a channel is playing samples
+- `mixer(psg, fm, pcm)`: the volumes of the three kinds of sound, 0 to 255
+
+**Controllers** are numbered 0 to 5.
+
+- `joy(player=0)`: the buttons held, as a sum of `UP`, `DOWN`, `LEFT`, `RIGHT`, `A`, `B`, `X`, `Y`, `L`, `R`,
+  `SELECT` and `START`
+- `pressed(player=0)`: the buttons pressed since the last call, even if they were released since
+- `stick(player=0)`: the analog stick, as `(x, y)` from -127 to 127
+
+`reset()` sets the graphics and sound to how they were at the start, and so does Ctrl-D.
+
+**Speed:** each of these calls takes 3 or 4 ms, nearly all of it in Python, so a program can make about
+four in a frame. A game with more to do can wait for two or three frames each time. The hardware does
+the rest, so use sprites and scrolling for what moves. To clear the bitmap, `vram_fill(0, 76800, 0)` is
+much faster than `rect`.
+
 What's different here
 ---------------------
 
 - `int` in C is 16 bits. Integers from -8192 to 8191 are small ints; larger ones are allocated on
   the heap, but there is no limit to their size. Indexes and lengths are at most 32767.
 - Floats are single precision.
-- The heap is about 14 KB, or 13.5 KB with a disk.
+- The heap is about 12.4 KB, or 12 KB with a disk.
 - `array` and `struct` use the C compiler's native sizes, so `"i"` and `"I"` are 2 bytes, and `"l"`
   and `"L"` are 4. Nothing is padded.
 - Strings are bytes, not Unicode.

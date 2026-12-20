@@ -400,20 +400,4 @@ static mp_obj_t misterocket_format_disk(void) {
     }
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_0(misterocket_format_disk_obj, misterocket_format_disk);
-
-/******************************************************************************/
-// The misterocket module
-
-static const mp_rom_map_elem_t misterocket_module_globals_table[] = {
-    { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_misterocket) },
-    { MP_ROM_QSTR(MP_QSTR_format_disk), MP_ROM_PTR(&misterocket_format_disk_obj) },
-};
-static MP_DEFINE_CONST_DICT(misterocket_module_globals, misterocket_module_globals_table);
-
-const mp_obj_module_t misterocket_module = {
-    .base = { &mp_type_module },
-    .globals = (mp_obj_dict_t *)&misterocket_module_globals,
-};
-
-MP_REGISTER_MODULE(MP_QSTR_misterocket, misterocket_module);
+MP_DEFINE_CONST_FUN_OBJ_0(misterocket_format_disk_obj, misterocket_format_disk);
