@@ -21,6 +21,7 @@
 #define MICROPY_READLINE_HISTORY_SIZE       (4)
 
 #define MICROPY_PY_ARRAY_SLICE_ASSIGN       (1)
+#define MICROPY_PY_BUILTINS_EXECFILE        (1)
 #define MICROPY_PY_BUILTINS_MEMORYVIEW      (1)
 #define MICROPY_PY_IO                       (1)
 #define MICROPY_PY_IO_IOBASE                (0)

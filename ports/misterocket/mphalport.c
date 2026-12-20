@@ -28,6 +28,8 @@
 // Under the mremu emulator's --semihost option, output also goes to its standard
 // output, and input comes from its standard input until that ends.
 
+#include <string.h>
+
 #include <misterocket/sdk.h>
 
 #include "py/mphal.h"
@@ -248,8 +250,26 @@ void misterocket_poll(void) {
             } else {
                 key_put("ABDCHF"[key - KEY_UP]);
             }
+        } else if (key == KEY_F5) {
+            // Not a standard sequence, but one that readline ignores.  It's for the editor.
+            key_put(27);
+            key_put('[');
+            key_put('R');
         }
     }
+}
+
+// Text to read before any keys.
+static char typed[160];
+static uint8_t typed_pos;
+
+void misterocket_type(const char *str, size_t len) {
+    if (len >= sizeof(typed)) {
+        len = sizeof(typed) - 1;
+    }
+    memcpy(typed, str, len);
+    typed[len] = 0;
+    typed_pos = 0;
 }
 
 static bool semihost_getc(uint8_t *c) {
@@ -280,7 +300,11 @@ uintptr_t mp_hal_stdio_poll(uintptr_t poll_flags) {
 }
 
 int mp_hal_stdin_rx_chr(void) {
-    uint8_t c;
+    uint8_t c = typed[typed_pos];
+    if (c) {
+        ++typed_pos;
+        return c;
+    }
     if (semihost_getc(&c)) {
         return c;
     }

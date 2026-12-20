@@ -25,6 +25,7 @@ Files
   ^O ^S  Save
   ^R     Insert another file
   ^X     Exit
+  F5     Save, exit and run
 
 Finding
   ^W     Find. Empty: the last one again
@@ -44,8 +45,8 @@ def bars():
     m.rect(0, 0, 640, 8, 3, True)
     m.text(1, 0, name or "New file")
     row = 58 if cols == 80 else 28
-    m.text(0, row, "^G Help  ^O Save  ^W Find   ^K Cut")
-    m.text(0, row + 1, "^X Exit  ^R Read  ^T Line   ^U Paste")
+    m.text(0, row, "^G Help ^O Save ^W Find ^K Cut   F5 Run")
+    m.text(0, row + 1, "^X Exit ^R Read ^T Line ^U Paste")
 
 
 def load(path):
@@ -64,13 +65,19 @@ def load(path):
                 if not _edit.insert(buf):
                     return "Too big: only the start was read"
     except OSError as e:
-        return "New file" if e.errno == 2 else "Can't read it: error %d" % e.errno
+        if e.errno != 2:
+            return "Can't read it: error %d" % e.errno
+    try:
+        os.stat(path)
+        return "Can't read it: it's a folder"
+    except OSError:
+        return "New file"
 
 
-def save():
+def save(path=None):
     # Returns whether it was saved, and a message.
     global name
-    path = _edit.ask("Save as: ", name)
+    path = path or _edit.ask("Save as: ", name)
     if not path:
         return False, "Not saved"
     # Write another file first, so that the old one is still there if the disk is full.
@@ -126,11 +133,16 @@ def edit():
         print("  ".join(os.listdir()))
     except OSError:
         print("There is no disk, so nothing can be saved.")
-    name = _edit.ask("File to edit: ", "")
+    # sys.argv has the last file, so that Enter opens it again after running it.
+    last = sys.argv[0] if sys.argv else ""
+    name = _edit.ask("File to edit%s: " % (last and " [%s]" % last), "")
     if name is None:
         return
+    name = name or last
     _edit.clear()
     message = load(name) if name else "New file"
+    if message[0] == "C":  # it can't be read, so don't write to it either
+        name = ""
     _edit.goto(1)
     _edit.state(message[0] == "T")  # don't lose the rest of a big file without asking
     m.cls()
@@ -149,6 +161,15 @@ def edit():
                 if ok:
                     return
                 bars()
+        elif key == 338:  # F5
+            ok = True
+            if not name or _edit.state()[0]:
+                ok, message = save(name)
+            if ok:
+                # At the prompt, this module's memory can be freed first.
+                _edit.type("del edit\rexecfile(%r)\r" % name)
+                return
+            bars()
         elif key == 15 or key == 19:  # ^O, ^S
             message = save()[1]
             bars()
@@ -183,6 +204,8 @@ micropython.kbd_intr(-1)  # Ctrl-C is a key here
 try:
     edit()
 finally:
+    if name:
+        sys.argv[:] = [name]
     micropython.kbd_intr(3)
     m.vram_fill(0, 76800, 0)
     m.cls()

@@ -97,12 +97,13 @@ The text editor
 
     >>> import edit
 
-It asks for the name of a file, which can be a new one. Type the text, and use these keys, where ^ is
-Ctrl:
+It asks for the name of a file, which can be a new one. Just Enter opens the last one again. Type the
+text, and use these keys, where ^ is Ctrl:
 
 | Key | |
 |---|---|
 | Arrows, Home, End, Page Up, Page Down | Move |
+| F5 | Run the program: save it, exit, and run it at the prompt |
 | ^O or ^S | Save |
 | ^X | Exit. It asks first if there are changes to save. |
 | ^W | Find. With nothing typed, find the last text again. |
@@ -114,10 +115,15 @@ Ctrl:
 
 Unlike nano, it has no undo. After Enter, a new line is indented like the one before, and more after a
 colon. It works with 40 or 80 columns. Files can be up to 256 KB, as the text is in SDRAM and not in
-Python's memory. To run a program, save it, exit, and `import` it: that also works again after a change.
+Python's memory.
+
+F5 types `execfile("game.py")` at the prompt, which you can also do yourself. It runs a source file every
+time, from any folder, and the program's variables are still there afterwards. Press Up and Enter to run it
+again. Short programs need no `.mpy` file. `import game` works too, but only runs a program the first time,
+or after the editor has saved it again.
 
 When it exits, it clears the screen. To get back all of the memory it used, type `del edit` or press
-Ctrl-D.
+Ctrl-D. F5 does that for you.
 
 Its source is [`examples/edit.py`](examples/edit.py), which is also on the disk, as `/src/edit.py`.
 

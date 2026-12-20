@@ -8,6 +8,8 @@
 void mp_hal_set_interrupt_char(int c);
 
 void misterocket_poll(void);
+// Make stdin read some text, as if it had been typed.
+void misterocket_type(const char *str, size_t len);
 
 // Copy between memory and an offset in a physical page, continuing in the next pages.  This
 // is DMA, which uses physical addresses, so unlike most of the SDK it can be given memory

@@ -574,8 +574,8 @@ static bool edit_key(uint16_t key) {
         draw_cursor_row();
         insert(&c, 1);
     } else {
-        // Keys that do nothing are for this too.
-        return key >= 0x100;
+        // Keys that do nothing are for this too, but F5 isn't.
+        return key >= 0x100 && key != SEQ('R');
     }
     return true;
 }
@@ -760,6 +760,15 @@ static mp_obj_t edit_ask(mp_obj_t prompt_in, mp_obj_t answer_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(edit_ask_obj, edit_ask);
 
+// type(str): type at the prompt, after the program ends
+static mp_obj_t edit_type(mp_obj_t str_in) {
+    size_t len;
+    const char *str = mp_obj_str_get_data(str_in, &len);
+    misterocket_type(str, len);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(edit_type_obj, edit_type);
+
 static const mp_rom_map_elem_t edit_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__edit) },
     { MP_ROM_QSTR(MP_QSTR_clear), MP_ROM_PTR(&edit_clear_obj) },
@@ -770,6 +779,7 @@ static const mp_rom_map_elem_t edit_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_find), MP_ROM_PTR(&edit_find_obj) },
     { MP_ROM_QSTR(MP_QSTR_run), MP_ROM_PTR(&edit_run_obj) },
     { MP_ROM_QSTR(MP_QSTR_ask), MP_ROM_PTR(&edit_ask_obj) },
+    { MP_ROM_QSTR(MP_QSTR_type), MP_ROM_PTR(&edit_type_obj) },
 };
 static MP_DEFINE_CONST_DICT(edit_module_globals, edit_module_globals_table);
 
