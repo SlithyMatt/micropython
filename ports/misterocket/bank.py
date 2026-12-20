@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the toolchain's bank packer, r88-bank, and work around two problems.
+"""Run the toolchain's bank packer, r88-bank, and work around three problems.
 
     bank.py path/to/r88-bank [r88-bank's arguments]
 
@@ -12,6 +12,9 @@
 
 2. Reproducible builds.  r88-bank breaks ties by the addresses of Python objects, so
    its output changes from run to run.  This gives it serial numbers instead.
+
+3. Far data.  r88-bank counts data in .far sections, which the linker puts after the code
+   banks, as part of the main bank.
 """
 
 import importlib.machinery
@@ -125,9 +128,19 @@ def main():
         if banks is not None:
             text = split_banks(packer, objs, text)
         # The sdram module uses the rest of the SDRAM: see SDRAM_START in sdram.c.
-        return text + 'ASSERT(__data_load + __data_size <= 0x100000, "the program is over 1 MB")\n'
+        return text + 'ASSERT(__data_load + __data_size + SIZEOF(.far.rodata) <= 0x100000, "the program is over 1 MB")\n'
 
     packer.script = script
+    original_plan = packer.plan
+
+    def plan(objs, *args):
+        for obj in objs:
+            for unit in obj.units.values():
+                if unit.name.startswith(".far."):
+                    unit.data = False
+        return original_plan(objs, *args)
+
+    packer.plan = plan
     return packer.main(sys.argv[2:])
 
 

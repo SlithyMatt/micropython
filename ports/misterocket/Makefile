@@ -47,7 +47,7 @@ $(BUILD)/extmod/vfs_fat.o: CFLAGS += -Df_mkfs=misterocket_mkfs
 # The part of the main bank to keep for the Python heap, in bytes.  The bank packer
 # fills the rest with the most-called functions, so a smaller heap makes the code
 # faster.  The heap also has the 8 KB of slot 6.
-MAIN_BANK_RESERVE ?= 7400
+MAIN_BANK_RESERVE ?= 7700
 
 # The path must be written as the linker prints it, with no double slashes, because the
 # bank packer's script refers to the libraries by name.
@@ -87,8 +87,17 @@ OBJ += $(filter-out %/vfs_fat_diskio.o,$(addprefix $(BUILD)/, $(SRC_EXTMOD_C:.c=
 OBJ += $(filter-out %/ffunicode.o,$(addprefix $(BUILD)/, $(SRC_THIRDPARTY_C:.c=.o)))
 OBJ += $(addprefix $(BUILD)/, $(SRC_C:.c=.o))
 OBJ += $(addprefix $(BUILD)/, $(SRC_S:.s=.o))
+OBJ += $(BUILD)/font.o
 
 all: $(BUILD)/micropython.R88
+
+# The SDK's font, but in far memory, after the code banks.  In the main bank it would take
+# 760 bytes from the heap, and it's only copied to VRAM.
+$(BUILD)/font.o: $(R88_LIB)/libmisterocket.a | $(BUILD)/
+	$(ECHO) "FONT $@"
+	$(Q)$(AR) p $< libmisterocket_font8x8.o > $@.tmp
+	$(Q)$(OBJCOPY) --redefine-sym font8x8=misterocket_font \
+		--rename-section .rodata.font8x8=.far.rodata.font8x8 $@.tmp $@
 
 # The bank packer gets one more object than the linker, with the size of the heap, so
 # that it leaves room for it.

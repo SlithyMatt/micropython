@@ -48,6 +48,7 @@
 #define HIRES_MAP_W (128)
 #define HIRES_MAP_H (64)
 #define HIRES_MAP (TEXT_FONT - (uint32_t)HIRES_MAP_W * HIRES_MAP_H * 2)
+#define FONT_SIZE ((0x7f - ' ') * 8)
 #define CURSOR_TILE ('_' - ' ')
 #define CURSOR_ATTR (15 << 4) // white, the color of the text
 
@@ -146,11 +147,6 @@ static void term_putc(uint8_t c) {
     }
 }
 
-void misterocket_term_init(void) {
-    text_init();
-    pal_set(0, (const uint8_t[]) {0, 0, 0});
-}
-
 void misterocket_term_text(uint8_t col, uint8_t row, const char *str, size_t len, uint8_t color) {
     for (; len && col < misterocket_term_cols; --len, ++col) {
         term_draw(row, col, *str++, color);
@@ -173,8 +169,11 @@ void misterocket_term_restore(bool hires) {
         misterocket_term_clear();
     }
     uint32_t map = hires ? HIRES_MAP : TEXT_MAP;
-    extern const uint8_t font8x8[];
-    vram_write_at(TEXT_FONT, font8x8, 96 * 8);
+    // The font is in far memory: see the Makefile.
+    extern const __far uint8_t misterocket_font[];
+    uint32_t font = (uint32_t)misterocket_font;
+    phys_copy(PAGE_VRAM + (TEXT_FONT >> 13), TEXT_FONT & 0x1fff, font >> 13, (uint16_t)font & 0x1fff, FONT_SIZE);
+    dma_wait();
     uint8_t regs[15] = {
         LAYER_1BPP | (hires ? LAYER_MAPW128 | LAYER_MAPH64 : LAYER_MAPW64 | LAYER_MAPH32), 0,
         map, map >> 8, map >> 16,

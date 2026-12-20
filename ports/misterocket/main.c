@@ -46,7 +46,7 @@ extern char __heap_start[], __heap_end[], __bss_end[], __stack[];
 #define STACK_MARGIN (1024)
 
 int main(void) {
-    misterocket_term_init();
+    misterocket_term_clear();
 
     for (;;) {
         mp_cstack_init_with_top(__stack, __stack - __bss_end - STACK_MARGIN);
