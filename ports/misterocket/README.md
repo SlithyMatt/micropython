@@ -44,6 +44,11 @@ resolution and timing:
 two lines in `boot.py` on the data disk. Programs that call `misterocket.reset()`, like the example game,
 go back to 40; press Ctrl-D to run `boot.py` again.
 
+Over HDMI, integer scaling works better for 80-column text: every pixel is the same size, so the letters
+are even. It's the default for 640x480 from v1.0-beta.5 of the core. The picture is then smaller than the
+screen, at twice its size on a 1080p display. For a full-screen picture, set "640x480 Scale" to "Fit" in
+the core's menu, but the pixels may be distorted.
+
 Files
 -----
 
