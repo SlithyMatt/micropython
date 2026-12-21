@@ -35,18 +35,97 @@ Finding
 ^ is the Ctrl key."""
 
 name = ""
+folder = "/"  # the one that names without a "/" at the start are in
 found = ""
 crlf = False  # whether the file has Windows line endings
 cols = 80
 
 
-def bars():
+def bars(
+    title=None,
+    help1="^G Help ^O Save ^W Find ^K Cut   F5 Run",
+    help2="^X Exit ^R Read ^T Line ^U Paste",
+):
     m.vram_fill(0, 76800, 0)
     m.rect(0, 0, 640, 8, 3, True)
-    m.text(1, 0, name or "New file")
+    m.text(1, 0, title or name or "New file")
     row = 58 if cols == 80 else 28
-    m.text(0, row, "^G Help ^O Save ^W Find ^K Cut   F5 Run")
-    m.text(0, row + 1, "^X Exit ^R Read ^T Line ^U Paste")
+    m.text(0, row, help1)
+    m.text(0, row + 1, help2)
+
+
+def full(path):
+    # The path from the root, without any "..".
+    parts = []
+    for part in (path if path[0] == "/" else folder + "/" + path).split("/"):
+        if part == "..":
+            if parts:
+                parts.pop()
+        elif part and part != ".":
+            parts.append(part)
+    return "/" + "/".join(parts)
+
+
+def is_folder(path):
+    try:
+        return os.stat(path)[0] == 0x4000
+    except OSError:
+        return False
+
+
+def pick(last):
+    # Choose a file.  Returns its path, "" for a new file with no name yet, or None to exit.
+    global folder
+    folder = os.getcwd()
+    if last:
+        last = full(last)
+        folder, last = last.rsplit("/", 1)
+        folder = folder or "/"
+        if not is_folder(folder):
+            folder = "/"
+    while True:
+        m.cls()
+        bars(folder, "Arrows, Enter: open   ^X Exit", "Or type a name, which can be a new one")
+        # The list goes where the text will, as there can be more names than fit in the heap.
+        _edit.clear()
+        _edit.insert("(New file)")
+        count = at = 1
+        message = ""
+        try:
+            if folder != "/":
+                _edit.insert("\n../")
+                count = 2
+            for kind in (0x4000, 0x8000):  # folders, then files
+                for entry in os.ilistdir(folder):
+                    if entry[1] == kind:
+                        _edit.insert("\n" + entry[0] + ("/" if kind == 0x4000 else ""))
+                        count += 1
+                        if entry[0] == last:
+                            at = count
+        except OSError as e:
+            message = "Can't read it: error %d" % e.errno
+        _edit.goto(at)
+        while True:
+            key, path = _edit.pick(message)
+            message = ""
+            if key == 24 or key == 3:  # ^X, ^C
+                return None
+            if key == 13 or key == 10:
+                if _edit.state()[1] == 1:
+                    return ""
+            elif 32 < key < 127:
+                path = _edit.ask("File name: ", chr(key))
+                if not path:
+                    continue
+            else:
+                continue
+            path = full(path)
+            if not is_folder(path):
+                return path
+            # Coming back from a folder, start at it.
+            last = folder.rsplit("/", 1)[-1]
+            folder = path
+            break
 
 
 def load(path):
@@ -67,11 +146,7 @@ def load(path):
     except OSError as e:
         if e.errno != 2:
             return "Can't read it: error %d" % e.errno
-    try:
-        os.stat(path)
-        return "Can't read it: it's a folder"
-    except OSError:
-        return "New file"
+    return "Can't read it: it's a folder" if is_folder(path) else "New file"
 
 
 def save(path=None):
@@ -80,6 +155,9 @@ def save(path=None):
     path = path or _edit.ask("Save as: ", name)
     if not path:
         return False, "Not saved"
+    path = full(path)
+    if is_folder(path):
+        return False, "That's a folder"
     # Write another file first, so that the old one is still there if the disk is full.
     temp = path + ".tmp"
     try:
@@ -127,18 +205,10 @@ def edit():
         m.text(40, 0, "")
     except ValueError:
         cols = 40
-    m.cls()
-    try:
-        print("\n\nFiles here:\n")
-        print("  ".join(os.listdir()))
-    except OSError:
-        print("There is no disk, so nothing can be saved.")
     # sys.argv has the last file, so that Enter opens it again after running it.
-    last = sys.argv[0] if sys.argv else ""
-    name = _edit.ask("File to edit%s: " % (last and " [%s]" % last), "")
+    name = pick(sys.argv[0] if sys.argv else "")
     if name is None:
         return
-    name = name or last
     _edit.clear()
     message = load(name) if name else "New file"
     if message[0] == "C":  # it can't be read, so don't write to it either
@@ -176,7 +246,7 @@ def edit():
         elif key == 18:  # ^R
             path = _edit.ask("File to insert: ", "")
             if path:
-                message = load(path)
+                message = load(full(path))
         elif key == 23:  # ^W
             text = _edit.ask("Find: ", "")
             if text is not None:

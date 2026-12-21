@@ -102,8 +102,12 @@ The text editor
 
     >>> import edit
 
-It asks for the name of a file, which can be a new one. Just Enter opens the last one again. Type the
-text, and use these keys, where ^ is Ctrl:
+It starts with a list of the files and folders on the disk. Choose one with the up and down arrows, and
+press Enter to open it. `../` goes back to the folder before. Or type a name, which can be a new file in
+that folder, or a path like `/games/game.py`. The next time, the list starts at the last file, so just
+Enter opens it again.
+
+Then type the text, and use these keys, where ^ is Ctrl:
 
 | Key | |
 |---|---|

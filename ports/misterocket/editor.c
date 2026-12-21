@@ -286,6 +286,17 @@ static uint8_t cursor_row;
 // The rows to draw, from the first up to but not including the last.
 static uint8_t dirty_first;
 static uint8_t dirty_last;
+// Whether the text is a list, for pick(), with a bar behind the cursor's line.
+static bool picking;
+
+// The bar is on the bitmap, where a row of characters is 8 lines of 320 pixels with 8 bits, or
+// 640 with 2 bits.
+static void draw_bar(bool on) {
+    bool hires = misterocket_term_cols == MAX_COLS;
+    uint16_t size = hires ? 640 / 4 * 8 : 320 * 8;
+    vram_fill_at((uint32_t)size * (TEXT_TOP + cursor_row), size, !on ? 0 : hires ? 0xaa : 2);
+    dma_wait();
+}
 
 static void draw_message(const char *str, size_t len) {
     uint16_t cells[MAX_COLS];
@@ -384,7 +395,13 @@ static void draw(void) {
         draw_cursor_row();
     }
     shift = new_shift;
+    if (picking) {
+        draw_bar(false);
+    }
     cursor_row = row;
+    if (picking) {
+        draw_bar(true);
+    }
 
     if (dirty_first < dirty_last) {
         // Start from the cursor's line if it can, which saves finding the others.
@@ -498,6 +515,20 @@ static bool paste(void) {
     return true;
 }
 
+// How many lines a key moves up or down, or 0 if it's another key.
+static int8_t key_lines(uint16_t key) {
+    if (key == SEQ('A') || key == CTRL('P')) {
+        return -1;
+    } else if (key == SEQ('B') || key == CTRL('N')) {
+        return 1;
+    } else if (key == SEQ('5') || key == CTRL('Y')) {
+        return 2 - TEXT_HEIGHT;
+    } else if (key == SEQ('6') || key == CTRL('V')) {
+        return TEXT_HEIGHT - 2;
+    }
+    return 0;
+}
+
 // Do what a key does, and return whether it was one of the keys for this.
 static bool edit_key(uint16_t key) {
     static uint16_t want_col; // for moving up and down past shorter lines
@@ -505,16 +536,7 @@ static bool edit_key(uint16_t key) {
     uint16_t last = last_key;
     last_key = key;
 
-    int8_t move = 0;
-    if (key == SEQ('A') || key == CTRL('P')) {
-        move = -1;
-    } else if (key == SEQ('B') || key == CTRL('N')) {
-        move = 1;
-    } else if (key == SEQ('5') || key == CTRL('Y')) {
-        move = 2 - TEXT_HEIGHT;
-    } else if (key == SEQ('6') || key == CTRL('V')) {
-        move = TEXT_HEIGHT - 2;
-    }
+    int8_t move = key_lines(key);
     if (move) {
         if (want_col == UINT16_MAX) {
             want_col = col_at(line_start(gap_start), gap_start);
@@ -576,6 +598,21 @@ static bool edit_key(uint16_t key) {
     } else {
         // Keys that do nothing are for this too, but F5 isn't.
         return key >= 0x100 && key != SEQ('R');
+    }
+    return true;
+}
+
+// The same for a list, where the cursor is always at the start of a line.
+static bool pick_key(uint16_t key) {
+    int8_t move = key_lines(key);
+    if (move) {
+        move_lines(move, 0);
+    } else if (key == SEQ('H')) {
+        seek(0);
+    } else if (key == SEQ('F')) {
+        seek(line_start(text_size()));
+    } else {
+        return key >= 0x100;
     }
     return true;
 }
@@ -703,8 +740,7 @@ static mp_obj_t edit_find(mp_obj_t str_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(edit_find_obj, edit_find);
 
-// run(message): edit until a key that isn't for editing, and return its number
-static mp_obj_t edit_run(mp_obj_t message) {
+static uint16_t run(mp_obj_t message) {
     size_t len;
     const char *str = mp_obj_str_get_data(message, &len);
     draw_message(str, len);
@@ -719,12 +755,31 @@ static mp_obj_t edit_run(mp_obj_t message) {
             len = 0;
             draw_message(NULL, 0);
         }
-        if (!edit_key(key)) {
-            return MP_OBJ_NEW_SMALL_INT(key);
+        if (!(picking ? pick_key(key) : edit_key(key))) {
+            return key;
         }
     }
 }
+
+// run(message): edit until a key that isn't for editing, and return its number
+static mp_obj_t edit_run(mp_obj_t message) {
+    return MP_OBJ_NEW_SMALL_INT(run(message));
+}
 static MP_DEFINE_CONST_FUN_OBJ_1(edit_run_obj, edit_run);
+
+// pick(message): choose a line, until a key that isn't for moving.  Returns its number and the line.
+static mp_obj_t edit_pick(mp_obj_t message) {
+    modified = false;
+    picking = true;
+    uint16_t key = run(message);
+    picking = false;
+    vstr_t vstr;
+    vstr_init_len(&vstr, (uint16_t)(line_end(gap_start) - gap_start));
+    read_text(gap_start, (uint8_t *)vstr.buf, vstr.len);
+    mp_obj_t items[2] = { MP_OBJ_NEW_SMALL_INT(key), mp_obj_new_str_from_vstr(&vstr) };
+    return mp_obj_new_tuple(2, items);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(edit_pick_obj, edit_pick);
 
 // ask(prompt, answer): let the user change the answer, and return it, or None after Ctrl-C
 static mp_obj_t edit_ask(mp_obj_t prompt_in, mp_obj_t answer_in) {
@@ -778,6 +833,7 @@ static const mp_rom_map_elem_t edit_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_goto), MP_ROM_PTR(&edit_goto_obj) },
     { MP_ROM_QSTR(MP_QSTR_find), MP_ROM_PTR(&edit_find_obj) },
     { MP_ROM_QSTR(MP_QSTR_run), MP_ROM_PTR(&edit_run_obj) },
+    { MP_ROM_QSTR(MP_QSTR_pick), MP_ROM_PTR(&edit_pick_obj) },
     { MP_ROM_QSTR(MP_QSTR_ask), MP_ROM_PTR(&edit_ask_obj) },
     { MP_ROM_QSTR(MP_QSTR_type), MP_ROM_PTR(&edit_type_obj) },
 };
